@@ -97,15 +97,15 @@ namespace OTD.EnhancedOutputMode.Handlers
             }
         }
 
-        public static void MouseUp(MouseButton button, VMultiInstance? Instance)
+        public static void MouseDown(MouseButton button, VMultiInstance? instance)
         {
-            if (Instance == null)
+            if (instance == null)
                 return;
 
             if (GetCode(button) is { } code)
             {
-                Instance.EnableButtonBit(code);
-                Instance.Write();
+                instance.EnableButtonBit(code);
+                instance.Write();
             }
         }
 
@@ -121,7 +121,7 @@ namespace OTD.EnhancedOutputMode.Handlers
             }
         }
 
-        public static void MouseDown(MouseButton button, VMultiInstance? instance)
+        public static void MouseUp(MouseButton button, VMultiInstance? instance)
         {
             if (instance == null)
                 return;
