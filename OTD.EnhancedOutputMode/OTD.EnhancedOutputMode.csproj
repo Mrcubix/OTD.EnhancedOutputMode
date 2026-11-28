@@ -19,6 +19,7 @@
     <ProjectReference Include="../.modules/VoiDPlugins/src/VoiDPlugins.Library/VoiD/VoiD.csproj" />
     
     <ProjectReference Include="../OTD.EnhancedOutputMode.Lib/OTD.EnhancedOutputMode.Lib.csproj" />
+    <ProjectReference Include="../OTD.EnhancedOutputMode.Native/OTD.EnhancedOutputMode.Native.csproj" />
   </ItemGroup>
 
 </Project>

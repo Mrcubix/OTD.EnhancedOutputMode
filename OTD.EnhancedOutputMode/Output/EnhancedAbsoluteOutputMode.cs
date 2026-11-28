@@ -14,6 +14,7 @@ using OpenTabletDriver.Plugin.Timing;
 using OTD.EnhancedOutputMode.Lib.Interface;
 using OTD.EnhancedOutputMode.Lib.Tools;
 using OTD.EnhancedOutputMode.Lib.Tablet;
+using OTD.EnhancedOutputMode.Lib.Platform.Pointer;
 
 namespace OTD.EnhancedOutputMode.Output
 {
@@ -42,6 +43,8 @@ namespace OTD.EnhancedOutputMode.Output
 
         [Resolved]
         public override IAbsolutePointer Pointer { set; get; }
+
+        public ITouchPointer? TouchPointer { set; get; } = SystemInterop.TouchPointer ?? null;
 
         [Resolved]
         public IDriver _driver { set; get; }
@@ -86,13 +89,11 @@ namespace OTD.EnhancedOutputMode.Output
                 MaxY = (int)maxes.Y,
             };
 
-            _maxPressure = TouchSettings.DisablePressureEmulation ? 0 : tabletReference.Properties.Specifications.Pen?.MaxPressure ?? 1024;
+            _maxPressure = TouchSettings.DisablePressureEmulation ? 0 : _maxPressure;
         }
 
         public void Initialize()
         {
-            // Gather custom filters
-            // TODO: someone replace this system with the IPositionedPipelineElement bullshit somehow
             if (Elements == null)
                 return;
 
@@ -168,6 +169,14 @@ namespace OTD.EnhancedOutputMode.Output
                 if (TouchSettings.DisableWhenPenInRange && _penStopwatch.Elapsed < TouchSettings.PenResetTimeSpan)
                     return;
 
+                // Skip the rest of the handling if we send touch events to the OS.
+                // Disabling this option falls back to objectively terrible single touch handling.
+                if (TouchSettings.EnableNativeTouch)
+                {
+                    base.Read(deviceReport);
+                    return;
+                }
+
                 _touchConvertedReport.HandleReport(touchReport, _lastPos, _maxPressure);
 
                 // Cancel pressure on first report to avoid sudden panning
@@ -188,12 +197,28 @@ namespace OTD.EnhancedOutputMode.Output
             base.Read(deviceReport);
         }
 
+        public override void Consume(IDeviceReport report)
+        {
+            if (report is ITouchReport touchReport)
+                report = Transform(touchReport);
+
+            base.Consume(report);
+        }
+
         protected override void OnOutput(IDeviceReport report)
         {
             if (report is IAuxReport auxReport)
             {
                 foreach (var auxFilter in AuxFilters)
                     auxReport = auxFilter.AuxFilter(auxReport);
+            }
+            if (TouchSettings.EnableNativeTouch && TouchPointer != null && report is ITouchReport touchReport)
+                TouchPointer.SetContacts(touchReport.Touches);
+            if (TouchPointer is ITouchPointer touchPointer)
+            {
+                if (report is OutOfRangeReport)
+                    touchPointer.Reset();
+                touchPointer.Flush();
             }
 
             base.OnOutput(report);
@@ -224,6 +249,52 @@ namespace OTD.EnhancedOutputMode.Output
             report.Position = pos;
 
             return report;
+        }
+
+        protected virtual ITouchReport Transform(ITouchReport report)
+        {
+            for (uint index = 0; index < report.Touches.Length; index++)
+            {
+                var point = report.Touches[index];
+
+                if (point == null)
+                    continue;
+
+                var pos = Vector2.Transform(point.Position, this.TouchTransformationMatrix);
+
+                // Clipping to display bounds
+                var clippedPoint = Vector2.Clamp(pos, this.min, this.max);
+                if (AreaLimiting && clippedPoint != pos)
+                {
+                    report.Touches[index] = null;
+                    continue;
+                }
+
+                if (AreaClipping)
+                    pos = clippedPoint;
+
+                report.Touches[index] = new TouchPoint
+                {
+                    TouchID = point.TouchID,
+                    Position = pos
+                };
+            }
+
+            return report;
+        }
+
+        #endregion
+
+        #region Disposal
+
+        public override void Dispose()
+        {
+            base.Dispose();
+
+            if (TouchPointer is IDisposable disposable)
+                disposable.Dispose();
+
+            GC.SuppressFinalize(this);
         }
 
         #endregion
