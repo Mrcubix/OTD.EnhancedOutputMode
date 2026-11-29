@@ -15,6 +15,8 @@ using OTD.EnhancedOutputMode.Lib.Interface;
 using OTD.EnhancedOutputMode.Lib.Tools;
 using OTD.EnhancedOutputMode.Lib.Tablet;
 using OTD.EnhancedOutputMode.Lib.Platform.Pointer;
+using OpenTabletDriver.Plugin.Platform.Display;
+using OTD.EnhancedOutputMode.Pointers.Touch;
 
 namespace OTD.EnhancedOutputMode.Output
 {
@@ -24,12 +26,15 @@ namespace OTD.EnhancedOutputMode.Output
         private readonly TouchConvertedReport _touchConvertedReport;
         private readonly ITabletReport _convertedReport;
         private readonly HPETDeltaStopwatch _penStopwatch = new(true);
+
         private DigitizerSpecifications _touchDigitizer = new();
-        private bool _initialized = false;
         private uint _maxPressure = 1024;
         private int _lastTouchID = -1;
         private Vector2 min, max;
         private Vector2 _lastPos;
+
+        private bool _initialized = false;
+        private bool _isDisposed;
 
 #pragma warning disable CS8618
         public EnhancedAbsoluteOutputMode()
@@ -39,18 +44,19 @@ namespace OTD.EnhancedOutputMode.Output
         }
 #pragma warning restore CS8618
 
-        public Matrix3x2 TouchTransformationMatrix { get; protected set; }
+        [Resolved]
+        public IDriver _driver { set; get; }
+
+        [Resolved]
+        public IVirtualScreen VirtualScreen { get; set; }
 
         [Resolved]
         public override IAbsolutePointer Pointer { set; get; }
 
-        public ITouchPointer? TouchPointer { set; get; } = SystemInterop.TouchPointer ?? null;
-
-        [Resolved]
-        public IDriver _driver { set; get; }
+        public ITouchPointer? TouchPointer { set; get; } = SystemInterop.TouchscreenPointer ?? null;
+        public Matrix3x2 TouchTransformationMatrix { get; protected set; }
 
         public IList<IAuxFilter> AuxFilters { get; set; } = Array.Empty<IAuxFilter>();
-
         public TouchSettings TouchSettings { get; private set; } = TouchSettings.Default;
 
         public override TabletReference Tablet
@@ -94,7 +100,7 @@ namespace OTD.EnhancedOutputMode.Output
 
         public void Initialize()
         {
-            if (Elements == null)
+            if (Elements == null || Tablet == null)
                 return;
 
             TouchSettings = Elements.OfType<TouchSettings>().FirstOrDefault() ?? TouchSettings.Default;
@@ -125,6 +131,12 @@ namespace OTD.EnhancedOutputMode.Output
 
                 // Calculate transformation matrix for touch
                 TouchTransformationMatrix = CreateTouchTransformationMatrix(absoluteMode);
+
+                if (TouchPointer is LinuxTouchPointer linuxTouchPointer)
+                    linuxTouchPointer.DeviceDimensions = new(VirtualScreen.Width, VirtualScreen.Height);
+
+                if (TouchSettings.EnableNativeTouch && TouchPointer is IInitialize needInit)
+                    needInit.Initialize();
 
                 _initialized = true;
             }
@@ -287,14 +299,17 @@ namespace OTD.EnhancedOutputMode.Output
 
         #region Disposal
 
-        public override void Dispose()
+        protected override void Dispose(bool disposing)
         {
-            base.Dispose();
+            base.Dispose(disposing);
 
-            if (TouchPointer is IDisposable disposable)
-                disposable.Dispose();
+            if (_isDisposed) return;
 
-            GC.SuppressFinalize(this);
+            if (disposing)
+                if (TouchSettings.EnableNativeTouch && TouchPointer is IDisposable disposable)
+                    disposable.Dispose();
+                
+            _isDisposed = true;
         }
 
         #endregion

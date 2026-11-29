@@ -8,16 +8,18 @@ using OTD.EnhancedOutputMode.Lib.Platform.Pointer;
 using OTD.EnhancedOutputMode.Native.Windows;
 using OTD.EnhancedOutputMode.Native.Windows.Structs;
 using OTD.EnhancedOutputMode.Native.Windows.Enums;
+using OTD.EnhancedOutputMode.Lib.Interface;
 
 namespace OTD.EnhancedOutputMode.Pointers.Touch
 {
-    public sealed class WindowsTouchPointer : ITouchPointer, IDisposable
+    public sealed class WindowsTouchPointer : ITouchPointer, IInitialize, IDisposable
     {
         public const string GROUP = "WindowsTouchPointer";
 
-        private readonly POINTER_TYPE_INFO[] _pointers = [];
-        private readonly IntPtr _touchHandle;
         private readonly uint _count;
+
+        private POINTER_TYPE_INFO[] _pointers = [];
+        private IntPtr _touchHandle;
 
         private bool[] _draggingTouches = [];
         private bool _userWarned;
@@ -26,17 +28,21 @@ namespace OTD.EnhancedOutputMode.Pointers.Touch
 
         public WindowsTouchPointer(uint count)
         {
+            _count = count;
             _draggingTouches = new bool[count];
+        }
 
+        public void Initialize()
+        {
             // Overrides windows settings unless default is used
-            _touchHandle = NativeMethods.CreateSyntheticPointerDevice(POINTER_INPUT_TYPE.PT_TOUCH, count, POINTER_FEEDBACK_MODE.POINTER_FEEDBACK_DEFAULT);
+            _touchHandle = NativeMethods.CreateSyntheticPointerDevice(POINTER_INPUT_TYPE.PT_TOUCH, _count, POINTER_FEEDBACK_MODE.POINTER_FEEDBACK_DEFAULT);
 
             var err = Marshal.GetLastWin32Error();
 
             if (err < 0 || _touchHandle == IntPtr.Zero)
                 throw new Exception($"Failed to create synthetic pointer device. Error code: {err}");
 
-            _pointers = BuildPointers(_touchHandle, _count = count);
+            _pointers = BuildPointers(_touchHandle, _count);
 
             // First pointer will always be the primary, also required by M$'s doc
             _pointers[0].SetPointerFlag(POINTER_FLAGS.POINTER_FLAG_PRIMARY);
