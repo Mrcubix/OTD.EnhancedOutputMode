@@ -2,14 +2,25 @@
 
 ## Features
 
-- Allow plugins to directly access tablet and aux reports.
-- Add support for touch for supported tablets
-- Has support for the base OpenTabletDriver output modes as well as VoiD's (Windows Ink & Vmulti)
+- Add support for Native Touch APIs (for supported OSes & tablets),
+( Fallback to single touch mouse mode for unsupported OSes )
+- Has support for the base OpenTabletDriver output modes as well as VoiD's (Windows Ink & Vmulti),
+- Post Elements feed initialization for pipeline elements via `IInitialize`.
 
 ## Supported Versions
 
 - OpenTabletDriver v0.5.3.3
-- OpenTabletDriver v0.6.4.0
+- OpenTabletDriver v0.6.7.0
+
+## Supported OSes
+
+- Windows 10 & 11 ( Absolute Mode as Touch Screen only )
+- Linux
+
+## Touch Supported Tablets (Tested)
+
+- Wacom PTH-x51,
+- Wacom CTH-xxx,
 
 ## Installation
 
@@ -22,8 +33,10 @@
 Touch is disabled by default, to prevent any conflict of inputs between the pen and your hand.
 To enable touch, you can follow these steps:
 
-- Go to the `Tools` tab in OpenTabletDriver (`Filters` in 0.5.3.3),
+- Open OpenTabletDriver's UX,
+- Go to the `Filters` tab,
 - Click on Touch Settings, tick `Enable Touch Settings` & `Toggle Touch`,
+- (Optional) To use the native Touch API, tick `Native Touc hSupport (Experimental)`.
 
 ![Touch Settings](/images/Touch-Settings.png)
 
@@ -36,16 +49,13 @@ In which case you will need to set these values manually using the following ste
 - Write these values in `MaxX` & `MaxY` in the `Touch Settings` plugin.
 - Save & Apply and it should work as expected.
 
-## What about Touch Gestures
+## What about Touch Gestures ?
+
+If native Touch Support isn't available for your platform, or doesn't suit your use-case, give the following a try :
 
 For Touch Gestures, see the [Touch Gestures Plugin](https://github.com/Mrcubix/Touch-Gestures) (Available via the Plugin Manager)
 
-## Touch Supported Tablets (Tested)
-
-- Wacom PTH-x51,
-- Wacom CTH-xxx,
-
-## How to make a plugin
+## How to make a plugin based on OTD.EnhancedOutputMode.Lib ?
 
 Clone the repo into a git submodule with:
 
@@ -57,7 +67,7 @@ Add a reference to the plugin in your project file:
 
 ```xml
 <ItemGroup>
-    <ProjectReference Include=".modules/OTD.EnhancedOutputMode/OTD.EnhancedOutputMode.csproj" />
+    <ProjectReference Include=".modules/OTD.EnhancedOutputMode/OTD.EnhancedOutputMode.Lib/OTD.EnhancedOutputMode.Lib.csproj" />
 </ItemGroup>
 ```
 
@@ -67,57 +77,14 @@ Add a reference to the library in your plugin class:
 using OTD.EnhancedOutputMode.Lib;
 ```
 
-Make use of any of the 2 interfaces: `IGateFilter` or `IAuxFilter`.
+You may then use any of the interfaces that you deem necessary, such as `Initialize`.
 
-Example for `IGateFilter`:
+Note that your plugin needs to be placed in the same directory as the existing OTD.EnhancedOutputMode, othewise, any references will not be recognized by this plugin.
 
-```csharp
-public class MyPlugin : IFilter, IGateFilter
-{
-    public Vector2 Filter(Vector2 report)
-    {
-        return report;
-    }
+For why this is necessary, see [Understanding AssemblyLoadContext](https://learn.microsoft.com/en-us/dotnet/core/dependency-loading/understanding-assemblyloadcontext#how-are-dynamic-dependencies-isolated) for further info.
 
-    public bool Pass(IDeviceReport report, ref ITabletReport tabletreport)
-    {
-        if (tabletreport.Pressure > 0)
-        {
-            // Affect the input in some way
-            return true;
-        }
-        else
-        {
-            return false;
-        }
-    }
+PS: A workaround could work by loading OTD.EnhancedOutputMode into the default context, instead of this plugin's, but it would currently require some jank code, and for this plugin to be loaded before any others.
 
-    public FilterStage FilterStage => FilterStage.PreTranspose;
-}
-```
+See [OpenTabletDriver#3587](https://github.com/OpenTabletDriver/OpenTabletDriver/issues/3587) for more information.
 
-Example for `IAuxFilter`:
-
-```csharp
-public class MyPlugin : IFilter, IAuxFilter
-{
-    public Vector2 Filter(Vector2 report)
-    {
-        return report;
-    }
-
-    public IAuxReport AuxFilter(IAuxReport report)
-    {
-        return report;
-    }
-
-    public FilterStage FilterStage => FilterStage.PreTranspose;
-}
-```
-
-Note that you cannot prevent other binds from being triggered, you can mostly only make use of the extra, unused data in the reports, such as, a report from another plugin. (e.g. IWheelReport from the WheelAddon plugin of mine)
-
-When done, build the plugin and drag the dll in the same folder as OTD.EnhancedOutputMode.dll.
-The reason is that the plugin need to be loaded in the same context as the library in order for the main plugin to make use of it
-without extra logic needed.
 
