@@ -36,7 +36,7 @@ To enable touch, you can follow these steps:
 - Open OpenTabletDriver's UX,
 - Go to the `Filters` tab,
 - Click on Touch Settings, tick `Enable Touch Settings` & `Toggle Touch`,
-- (Optional) To use the native Touch API, tick `Native Touc hSupport (Experimental)`.
+- (Optional) To use the native Touch API, tick `Native Touch Support (Experimental)`.
 
 ![Touch Settings](/images/Touch-Settings.png)
 
