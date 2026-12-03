@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OTD.EnhancedOutputMode", "O
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OTD.EnhancedOutputMode.Lib", "OTD.EnhancedOutputMode.Lib\OTD.EnhancedOutputMode.Lib.csproj", "{76750A35-C389-4318-A833-4EA958CA3044}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OTD.EnhancedOutputMode.Native", "OTD.EnhancedOutputMode.Native\OTD.EnhancedOutputMode.Native.csproj", "{70A5FBE0-09B4-4B07-A8F1-0A9D4870A25A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -24,5 +26,9 @@ Global
 		{76750A35-C389-4318-A833-4EA958CA3044}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{76750A35-C389-4318-A833-4EA958CA3044}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{76750A35-C389-4318-A833-4EA958CA3044}.Release|Any CPU.Build.0 = Release|Any CPU
+		{70A5FBE0-09B4-4B07-A8F1-0A9D4870A25A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{70A5FBE0-09B4-4B07-A8F1-0A9D4870A25A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{70A5FBE0-09B4-4B07-A8F1-0A9D4870A25A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{70A5FBE0-09B4-4B07-A8F1-0A9D4870A25A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

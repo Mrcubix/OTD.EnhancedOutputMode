@@ -13,25 +13,31 @@ using OpenTabletDriver.Plugin.Timing;
 using OTD.EnhancedOutputMode.Lib.Interface;
 using OTD.EnhancedOutputMode.Lib.Tools;
 using OTD.EnhancedOutputMode.Lib.Tablet;
+using OTD.EnhancedOutputMode.Pointers.Touch;
+using OTD.EnhancedOutputMode.Lib.Platform.Pointer;
 
 namespace OTD.EnhancedOutputMode.Output
 {
     [PluginName("Enhanced Absolute Mode")]
-    public class EnhancedAbsoluteOutputMode : AbsoluteOutputMode, IPointerOutputMode<IAbsolutePointer>
+    public class EnhancedAbsoluteOutputMode : AbsoluteOutputMode, IPointerOutputMode<IAbsolutePointer>, IDisposable
     {
         private readonly TouchConvertedReport _touchConvertedReport = new TouchConvertedReport();
         private ITabletReport _convertedReport;
         private HPETDeltaStopwatch _penStopwatch = new(true);
         private IList<IFilter> filters, preFilters, postFilters;
-        private bool _firstReport = true;
-        private uint _maxPressure = 1024;
         private int _lastTouchID = -1;
+
+        private uint _maxPressure = 1024;
         private Vector2 _lastPos;
         private Vector2 min, max;
 
-        public  Matrix3x2 TouchTransformationMatrix { get; private set; }
+        private bool _initialized = false;
+        private bool _isDisposed;
 
-        public override IAbsolutePointer Pointer => SystemInterop.AbsolutePointer;
+        public ITouchPointer TouchPointer { set; get; } = SystemInterop.TouchscreenPointer ?? null;
+        public Matrix3x2 TouchTransformationMatrix { get; private set; }
+
+        public override IAbsolutePointer Pointer => OpenTabletDriver.Desktop.Interop.SystemInterop.AbsolutePointer;
 
         public IList<IGateFilter> GateFilters { get; private set; } = Array.Empty<IGateFilter>();
         public IList<IAuxFilter> AuxFilters { get; private set; } = Array.Empty<IAuxFilter>();
@@ -54,6 +60,14 @@ namespace OTD.EnhancedOutputMode.Output
             foreach (var filter in Filters.OfType<IInitialize>())
                 filter.Initialize();
 
+            var virtualScreen = OpenTabletDriver.Desktop.Interop.SystemInterop.VirtualScreen;
+
+            if (TouchPointer is LinuxTouchPointer linuxTouchPointer)
+                linuxTouchPointer.DeviceDimensions = new(virtualScreen.Width, virtualScreen.Height);
+
+            if (TouchSettings.EnableNativeTouch && TouchPointer is IInitialize needInit)
+                needInit.Initialize();
+
             // Set pre and post filters
             if (Info.Driver.InterpolatorActive)
                 this.preFilters = Filters.Where(t => t.FilterStage == FilterStage.PreTranspose).ToList();
@@ -68,7 +82,7 @@ namespace OTD.EnhancedOutputMode.Output
             _maxPressure = Tablet?.Digitizer?.MaxPressure ?? 1024;
 
             // we don't want to initialize again
-            _firstReport = false;
+            _initialized = true;
         }
 
         #endregion
@@ -124,12 +138,26 @@ namespace OTD.EnhancedOutputMode.Output
 
         public override void Read(IDeviceReport report)
         {
-            if (_firstReport && Filters != null)
+            if (_initialized == false && Filters != null)
                 Initialize();
 
             if (report is ITouchReport touchReport)
             {
-                if (HandleTouch(report, touchReport) == false)
+                // Skip the rest of the handling if we send touch events to the OS.
+                // Disabling this option falls back to objectively terrible single touch handling.
+                if (TouchSettings.EnableNativeTouch)
+                {
+                    touchReport = Transform(touchReport);
+                    TouchPointer?.SetContacts(touchReport.Touches);
+
+                    if (TouchPointer is ITouchPointer touchPointer)
+                    {
+                        if (Tablet.Digitizer.ActiveReportID.IsInRange(touchReport.Raw[0]))
+                            touchPointer.Reset();
+                        touchPointer.Flush();
+                    }
+                }
+                else if (HandleTouch(report, touchReport) == false)
                     return;
             }
             else if (report is ITabletReport tabletReport)
@@ -179,7 +207,7 @@ namespace OTD.EnhancedOutputMode.Output
                 if (Pointer is IVirtualTablet pressureHandler && TouchSettings.DisablePressureEmulation == false)
                     pressureHandler.SetPressure((float)_convertedReport.Pressure / (float)Tablet.Digitizer.MaxPressure);
 
-                if (TransposeTouch(_convertedReport) is Vector2 pos)
+                if (TransposeConvertedTouch(_convertedReport) is Vector2 pos)
                     Pointer.SetPosition(pos);
             }
 
@@ -199,9 +227,9 @@ namespace OTD.EnhancedOutputMode.Output
 
         #endregion
 
-        #region Touch Transposition
+        #region Transformation
 
-        public Vector2? TransposeTouch(ITabletReport report)
+        public Vector2? TransposeConvertedTouch(ITabletReport report)
         {
             var pos = new Vector2(report.Position.X, report.Position.Y);
 
@@ -225,6 +253,52 @@ namespace OTD.EnhancedOutputMode.Output
                 pos = filter.Filter(pos);
 
             return pos;
+        }
+
+        protected virtual ITouchReport Transform(ITouchReport report)
+        {
+            for (uint index = 0; index < report.Touches.Length; index++)
+            {
+                var point = report.Touches[index];
+
+                if (point == null)
+                    continue;
+
+                var pos = Vector2.Transform(point.Position, this.TouchTransformationMatrix);
+
+                // Clipping to display bounds
+                var clippedPoint = Vector2.Clamp(pos, this.min, this.max);
+                if (AreaLimiting && clippedPoint != pos)
+                {
+                    report.Touches[index] = null;
+                    continue;
+                }
+
+                if (AreaClipping)
+                    pos = clippedPoint;
+
+                report.Touches[index] = new TouchPoint
+                {
+                    TouchID = point.TouchID,
+                    Position = pos
+                };
+            }
+
+            return report;
+        }
+
+        #endregion
+
+        #region Disposal
+
+        public void Dispose()
+        {
+            if (_isDisposed) return;
+
+            if (TouchSettings.EnableNativeTouch && TouchPointer is IDisposable disposable)
+                disposable.Dispose();
+
+            _isDisposed = true;
         }
 
         #endregion

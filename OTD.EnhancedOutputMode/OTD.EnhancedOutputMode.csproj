@@ -2,14 +2,17 @@
 
   <PropertyGroup>
     <TargetFramework>net5.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>NETSDK1138</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="../.modules/OpenTabletDriver/OpenTabletDriver/OpenTabletDriver.csproj" />
     <ProjectReference Include="../.modules/OpenTabletDriver/OpenTabletDriver.Desktop/OpenTabletDriver.Desktop.csproj" />
-    <ProjectReference Include="../.modules/VoiDPlugins/VoiDPlugins.Library/VMulti/VMulti.csproj" />
+    <ProjectReference Include="../.modules/OpenTabletDriver/OpenTabletDriver.Plugin/OpenTabletDriver.Plugin.csproj" />
     <ProjectReference Include="../OTD.EnhancedOutputMode.Lib/OTD.EnhancedOutputMode.Lib.csproj" />
+    <ProjectReference Include="../OTD.EnhancedOutputMode.Native/OTD.EnhancedOutputMode.Native.csproj" />
+    <ProjectReference Include="../.modules/VoiDPlugins/VoiDPlugins.Library/VMulti/VMulti.csproj" />
   </ItemGroup>
 
 </Project>
