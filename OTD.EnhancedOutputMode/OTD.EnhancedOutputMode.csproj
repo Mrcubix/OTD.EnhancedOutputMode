@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net6.0</TargetFramework>
+    <TargetFramework>net8.0</TargetFramework>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>enable</Nullable>
     <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
@@ -19,6 +19,7 @@
     <ProjectReference Include="../.modules/VoiDPlugins/src/VoiDPlugins.Library/VoiD/VoiD.csproj" />
     
     <ProjectReference Include="../OTD.EnhancedOutputMode.Lib/OTD.EnhancedOutputMode.Lib.csproj" />
+    <ProjectReference Include="../OTD.EnhancedOutputMode.Native/OTD.EnhancedOutputMode.Native.csproj" />
   </ItemGroup>
 
 </Project>
